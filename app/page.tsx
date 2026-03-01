@@ -15,6 +15,18 @@ const App = () => {
   const [keyVisible, setKeyVisible] = useState(false);
   const [keySaved, setKeySaved] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [theme, setTheme] = useState('darkGold');
+
+  const themes: Record<string, { label: string; bg: string; accent: string; accentRgba: string; text: string; border: string; starFill: string }> = {
+    darkGold: { label: '🌙 Dark Gold', bg: '#0e0a06', accent: '#d4a843', accentRgba: 'rgba(212,168,67,', text: '#e8dcc8', border: '#7a6028', starFill: '#d4a843' },
+    midnight: { label: '🌊 Midnight', bg: '#070d1a', accent: '#7eb8da', accentRgba: 'rgba(126,184,218,', text: '#dce8f0', border: '#2a4a6b', starFill: '#7eb8da' },
+    crimson: { label: '🔥 Crimson', bg: '#140608', accent: '#c45c5c', accentRgba: 'rgba(196,92,92,', text: '#f0dcd0', border: '#6b2a2a', starFill: '#c45c5c' },
+    forest: { label: '🌿 Forest', bg: '#060e08', accent: '#6aad7b', accentRgba: 'rgba(106,173,123,', text: '#d8eadc', border: '#2a5e38', starFill: '#6aad7b' },
+    royal: { label: '👑 Royal', bg: '#0e0818', accent: '#a07cd4', accentRgba: 'rgba(160,124,212,', text: '#e0d6f0', border: '#4a2e7a', starFill: '#a07cd4' },
+    ivory: { label: '☁️ Ivory', bg: '#f5f0e8', accent: '#8a7450', accentRgba: 'rgba(138,116,80,', text: '#2a2218', border: '#c4b898', starFill: '#8a7450' },
+  };
+
+  const T = themes[theme];
 
   const [fortune, setFortune] = useState({
     hook: "Your restless energy isn't chaos — it's your destiny asking you to evolve.",
@@ -39,7 +51,8 @@ const App = () => {
   };
 
   const grainTexture = `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.12'/%3E%3C/svg%3E")`;
-  const starTexture = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='130' height='130'%3E%3Ccircle cx='12' cy='18' r='0.9' fill='%23d4a843' opacity='0.28'/%3E%3Ccircle cx='58' cy='7' r='0.5' fill='%23d4a843' opacity='0.2'/%3E%3Ccircle cx='95' cy='28' r='0.7' fill='%23d4a843' opacity='0.18'/%3E%3Ccircle cx='28' cy='62' r='0.6' fill='%23d4a843' opacity='0.22'/%3E%3Ccircle cx='72' cy='50' r='0.4' fill='%23d4a843' opacity='0.28'/%3E%3Ccircle cx='115' cy='75' r='0.8' fill='%23d4a843' opacity='0.16'/%3E%3Ccircle cx='6' cy='95' r='0.5' fill='%23d4a843' opacity='0.22'/%3E%3Ccircle cx='48' cy='108' r='0.7' fill='%23d4a843' opacity='0.18'/%3E%3Ccircle cx='88' cy='100' r='0.5' fill='%23d4a843' opacity='0.26'/%3E%3Ccircle cx='120' cy='118' r='0.6' fill='%23d4a843' opacity='0.2'/%3E%3C/svg%3E")`;
+  const starHex = T.starFill.replace('#', '%23');
+  const starTexture = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='130' height='130'%3E%3Ccircle cx='12' cy='18' r='0.9' fill='${starHex}' opacity='0.28'/%3E%3Ccircle cx='58' cy='7' r='0.5' fill='${starHex}' opacity='0.2'/%3E%3Ccircle cx='95' cy='28' r='0.7' fill='${starHex}' opacity='0.18'/%3E%3Ccircle cx='28' cy='62' r='0.6' fill='${starHex}' opacity='0.22'/%3E%3Ccircle cx='72' cy='50' r='0.4' fill='${starHex}' opacity='0.28'/%3E%3Ccircle cx='115' cy='75' r='0.8' fill='${starHex}' opacity='0.16'/%3E%3Ccircle cx='6' cy='95' r='0.5' fill='${starHex}' opacity='0.22'/%3E%3Ccircle cx='48' cy='108' r='0.7' fill='${starHex}' opacity='0.18'/%3E%3Ccircle cx='88' cy='100' r='0.5' fill='${starHex}' opacity='0.26'/%3E%3Ccircle cx='120' cy='118' r='0.6' fill='${starHex}' opacity='0.2'/%3E%3C/svg%3E")`;
 
   const getCurrentDate = () => {
     const options: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'long', day: '2-digit' };
@@ -146,7 +159,7 @@ Output ONLY this JSON:
   const captureCard = async () => {
     if (!cardRef.current) return '';
     await document.fonts.ready;
-    return await toPng(cardRef.current, { pixelRatio: 3, backgroundColor: '#0e0a06', width: 500, height: 500 });
+    return await toPng(cardRef.current, { pixelRatio: 3, backgroundColor: T.bg, width: 500, height: 500 });
   };
 
   const downloadImage = async () => {
@@ -178,9 +191,9 @@ Output ONLY this JSON:
     setTimeout(() => setCopied(false), 2000);
   };
 
-  /* ─── CARD SHARED STYLES ─── */
-  const G = '#d4a843';
-  const Gm = 'rgba(212,168,67,';
+  /* ─── CARD SHARED STYLES (from theme) ─── */
+  const G = T.accent;
+  const Gm = T.accentRgba;
 
   return (
     <div className="min-h-screen bg-stone-200 p-4 md:p-8 flex flex-col items-center">
@@ -206,6 +219,18 @@ Output ONLY this JSON:
               </div>
               <button onClick={saveApiKey} className={`px-3 py-2 rounded-xl text-[10px] font-black tracking-wider border ${keySaved ? 'bg-green-600 text-white border-green-600' : 'bg-amber-900 text-white border-amber-900 hover:bg-amber-800'}`}>{keySaved ? 'SAVED!' : 'SAVE'}</button>
               {apiKey && <button onClick={clearApiKey} className="px-3 py-2 rounded-xl text-[10px] font-black text-stone-400 border border-stone-200 hover:bg-stone-100">✕</button>}
+            </div>
+          </div>
+
+          {/* Theme selector */}
+          <div className="space-y-2">
+            <p className="text-[10px] font-bold text-stone-400 uppercase tracking-widest">Card Theme</p>
+            <div className="grid grid-cols-3 gap-1.5">
+              {Object.entries(themes).map(([key, t]) => (
+                <button key={key} onClick={() => setTheme(key)} className={`py-2 rounded-xl text-[10px] font-bold border transition-all ${theme === key ? 'bg-amber-900 text-white border-amber-900 shadow-md' : 'bg-stone-50 text-stone-600 border-stone-200 hover:border-amber-400'}`}>
+                  {t.label}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -259,8 +284,8 @@ Output ONLY this JSON:
             style={{
               width: '500px', height: '500px',
               padding: '24px 28px',
-              border: '10px solid #7a6028',
-              backgroundColor: '#0e0a06',
+              border: `10px solid ${T.border}`,
+              backgroundColor: T.bg,
               backgroundImage: grainTexture,
               fontFamily: "var(--font-nanum), serif",
             }}
@@ -287,13 +312,13 @@ Output ONLY this JSON:
                   <h3 className="text-center select-none" style={{ fontFamily: "var(--font-dokdo), cursive", fontSize: '84px', lineHeight: '1', color: G, textShadow: '0 0 50px ' + Gm + '0.3), 0 0 100px ' + Gm + '0.12)', margin: '0', padding: '0' }}>{zodiac}</h3>
                   {/* 년생 바 */}
                   <div className="flex items-center justify-center" style={{ marginTop: '10px', padding: '6px 16px', background: Gm + '0.08)', border: '1px solid ' + Gm + '0.28)' }}>
-                    <p style={{ color: '#f0e4c8', fontSize: '12px', fontWeight: 'bold', letterSpacing: '0.2em', whiteSpace: 'nowrap' }}>{getYearsForZodiac(zodiac)}</p>
+                    <p style={{ color: T.text, fontSize: '12px', fontWeight: 'bold', letterSpacing: '0.2em', whiteSpace: 'nowrap' }}>{getYearsForZodiac(zodiac)}</p>
                   </div>
                   {/* 구분선 */}
                   <div style={{ width: '40px', height: '0.5px', background: Gm + '0.3)', margin: '18px 0 16px' }}></div>
                   {/* 훅 문장 — 큰 글씨 */}
                   <div style={{ padding: '0 12px', textAlign: 'center', maxHeight: '140px', overflow: 'hidden' }}>
-                    <p className="italic" style={{ fontSize: '26px', lineHeight: '1.35', color: '#e8dcc8', fontWeight: '500', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 4, WebkitBoxOrient: 'vertical' }}>
+                    <p className="italic" style={{ fontSize: '26px', lineHeight: '1.35', color: T.text, fontWeight: '500', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 4, WebkitBoxOrient: 'vertical' }}>
                       &quot;{fortune.hook}&quot;
                     </p>
                   </div>
@@ -310,7 +335,7 @@ Output ONLY this JSON:
                   </div>
                   {/* 인사이트 본문 — 큰 글씨 */}
                   <div style={{ textAlign: 'center', maxHeight: '280px', overflow: 'hidden', padding: '0 4px' }}>
-                    <p style={{ fontSize: '28px', lineHeight: '1.4', color: '#e8dcc8', fontWeight: '500', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 7, WebkitBoxOrient: 'vertical' }}>
+                    <p style={{ fontSize: '28px', lineHeight: '1.4', color: T.text, fontWeight: '500', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 7, WebkitBoxOrient: 'vertical' }}>
                       {fortune.insight}
                     </p>
                   </div>
@@ -331,7 +356,7 @@ Output ONLY this JSON:
                   <p style={{ fontSize: '13px', color: Gm + '0.5)', lineHeight: '1.5', fontWeight: 'bold', textAlign: 'center', marginBottom: '6px' }}>
                     This is just your birth-year preview.
                   </p>
-                  <p style={{ fontSize: '15px', color: '#e8dcc8', lineHeight: '1.5', fontWeight: 'bold', textAlign: 'center', marginBottom: '10px' }}>
+                  <p style={{ fontSize: '15px', color: T.text, lineHeight: '1.5', fontWeight: 'bold', textAlign: 'center', marginBottom: '10px' }}>
                     Full destiny reading based on<br />your exact birth date & time
                   </p>
                   <p style={{ fontSize: '17px', color: G, letterSpacing: '0.12em', fontWeight: '900', textAlign: 'center' }}>
