@@ -6,6 +6,7 @@ import { toPng } from 'html-to-image';
 const App = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [lastFormat, setLastFormat] = useState('');
   const [zodiac, setZodiac] = useState('Dragon');
   const [fortuneType, setFortuneType] = useState('Weekly');
   const [currentPage, setCurrentPage] = useState(1);
@@ -112,37 +113,59 @@ const App = () => {
     const years = getYearsCompact(zodiac);
     const emoji = zodiacEmoji[zodiac];
 
-    const systemPrompt = `You are Ksaju Kim — a real Korean destiny therapist, not a horoscope bot. You run "Unmyung Therapy" and analyze people's fate using the Korean Saju (四柱) system: the Four Pillars of birth year, month, day, and hour.
+    const postFormats = [
+      {
+        name: 'therapy',
+        structure: `"${emoji} ${zodiac} (${years})\\n\\n[Bold observation that makes ${zodiac} feel SEEN]\\n[What this means for their ${fortuneType.toLowerCase()} — a real scenario]\\n[Uncomfortable but healing truth] 🔥\\n[Direct therapist advice]\\n\\nYour birth year is just one pillar.\\nI read all four — year, month, day, hour.\\n🔮 Book your reading — link in my bio\\n\\n#saju #koreandestiny #unmyungtherapy #${zodiac.toLowerCase()} #destinyreading #zodiac"`,
+      },
+      {
+        name: 'question',
+        structure: `"${emoji} ${zodiac} (${years})\\n\\n[Ask a provocative yes/no question that ${zodiac} people secretly struggle with]\\n\\n[2-3 lines explaining WHY they feel this way — rooted in their Saju animal traits. Each line on its own line.]\\n\\nThat's your birth-year pillar talking.\\nImagine what your full Four Pillars reveal.\\n🔮 DM me or tap the link in my bio\\n\\n#saju #koreandestiny #unmyungtherapy #${zodiac.toLowerCase()} #fourpillars #zodiac"`,
+      },
+      {
+        name: 'myth',
+        structure: `"${emoji} ${zodiac} (${years})\\n\\nPeople think ${zodiac} is [common stereotype].\\nThe truth? [Reveal the real Saju insight — specific, surprising]\\n\\n[2 lines of deeper ${fortuneType.toLowerCase()} reading — personal, concrete]\\n\\nThis is just from your birth year.\\nYour birth month + day + hour tell a completely different story.\\n🔮 Full reading — link in my bio\\n\\n#saju #koreandestiny #unmyungtherapy #${zodiac.toLowerCase()} #sajureading #zodiac"`,
+      },
+      {
+        name: 'warning',
+        structure: `"⚠️ ${zodiac} (${years})\\n\\n[A direct, slightly urgent warning for ${zodiac} this ${fortuneType.toLowerCase()} — specific situation]\\n\\n[Why this matters — connect to ${zodiac}'s Saju traits]\\n[What to watch for — concrete, actionable]\\n[Silver lining or hidden opportunity]\\n\\nThis is your birth-year energy only.\\nYour full Saju chart shows the complete picture.\\n🔮 Get your reading — link in my bio\\n\\n#saju #koreandestiny #unmyungtherapy #${zodiac.toLowerCase()} #destinyreading #zodiac"`,
+      },
+      {
+        name: 'storytelling',
+        structure: `"${emoji} ${zodiac} (${years})\\n\\n[Start with 'I once read a ${zodiac} who...' — tell a brief 2-line anonymized story from a reading that ${zodiac} people will relate to]\\n\\n[Connect the story to this ${fortuneType.toLowerCase()}'s energy — what ${zodiac} should know right now]\\n[End with a punchy one-liner]\\n\\nBirth year = 1 of 4 pillars.\\nThe real answers are in your full chart.\\n🔮 Book yours — link in my bio\\n\\n#saju #koreandestiny #unmyungtherapy #${zodiac.toLowerCase()} #sajustory #zodiac"`,
+      },
+    ];
 
-Your voice: Direct, slightly poetic, occasionally blunt. Like a wise older friend who happens to read destiny. You speak from experience, not from a template. You reference real life — work stress, relationship patterns, self-doubt, ambition — not vague "energies" or "vibrations".
+    const chosenFormat = postFormats[Math.floor(Math.random() * postFormats.length)];
 
-BANNED PHRASES (NEVER use these generic phrases):
-- "embrace your unique perspective"
-- "untapped potential/creativity"
-- "step outside your comfort zone"
-- "trust the process/journey"
-- "the universe has plans"
-- "gentle strength"
+    const systemPrompt = `You are Ksaju Kim — a real Korean destiny therapist, not a horoscope bot. You run "Unmyung Therapy" and analyze fate using the Korean Saju (四柱) system: the Four Pillars of birth year, month, day, and hour.
+
+Your voice: Direct, slightly poetic, occasionally blunt. Like a wise older friend who reads destiny. You speak from experience, not templates. You reference real life — work stress, relationship patterns, self-doubt, ambition — not vague "energies" or "vibrations".
+
+BANNED PHRASES (NEVER use):
+- "embrace your unique perspective" / "untapped potential" / "step outside your comfort zone"
+- "trust the process" / "the universe has plans" / "gentle strength"
 - Any phrase that could apply to literally anyone
 
-Generate ${fortuneType.toLowerCase()} content for ${zodiac} sign.
+Generate ${fortuneType.toLowerCase()} content for ${zodiac}.
 
 Rules:
 - ALL English, NO Korean characters
-- Be SPECIFIC to the ${zodiac} animal's actual personality traits in Korean Saju tradition
-- "hook": ONE provocative sentence (max 15 words). Must trigger a "wait, how did they know?" reaction. Reference a SPECIFIC situation or feeling, not abstract concepts. Examples: "That project you keep postponing? Your destiny says this week or never." / "You smiled through last week. Your pillar says you were drowning."
-- "insight": TWO sentences max (total max 35 words). Connect a SPECIFIC ${zodiac} trait to a REAL life situation (career move, relationship tension, health pattern, money decision). Name the tension, then reveal what their destiny says about it.
-- "advice": ONE sentence, max 10 words. Raw, therapeutic. Not motivational-poster energy. Like something a therapist would say that makes you pause. Examples: "Stop performing okay. You're not." / "The answer was always no."
-- "threadPost": Must use EXACTLY this format with \\n for every line break:
+- Be SPECIFIC to ${zodiac}'s actual personality in Korean Saju tradition
+- "hook": ONE provocative sentence (max 15 words). Must trigger "how did they know?" Examples: "That project you keep postponing? Your destiny says this week or never." / "You smiled through last week. Your pillar says you were drowning."
+- "insight": TWO sentences max (total max 35 words). Connect a SPECIFIC ${zodiac} trait to a REAL situation. Name the tension, then the destiny insight.
+- "advice": ONE sentence, max 10 words. Raw, therapeutic. Not motivational-poster. Examples: "Stop performing okay. You're not." / "The answer was always no."
+- "threadPost": This post uses the "${chosenFormat.name}" format. Follow this structure EXACTLY with \\n for line breaks:
 
-"${emoji} ${zodiac} (${years})\\n\\n[Line 1: A bold, specific observation about ${zodiac} people — something that makes them feel SEEN]\\n[Line 2: What this means for their ${fortuneType.toLowerCase()} destiny — name a real scenario]\\n[Line 3: The twist or deeper truth — something uncomfortable but healing] 🔥\\n[Line 4: One line of direct advice — therapist tone, not cheerleader]\\n\\nYour birth year only scratches the surface.\\nI read your full destiny from your exact birth date & time.\\n🔮 Book your reading — link in my bio\\n\\n#saju #koreandestiny #unmyungtherapy #${zodiac.toLowerCase()} #destinyreading #zodiac"
+${chosenFormat.structure}
 
 threadPost rules:
 - 400-600 characters total
-- Each insight line must be its OWN line (use \\n)
-- Add 1-2 emojis WITHIN the insight lines naturally
-- Lines 1-4 must feel like a therapist talking directly to ONE person
-- The CTA block (last 3 lines before hashtags) must be EXACTLY as shown above, word for word
+- Each line must be its OWN line (use \\n). NEVER combine multiple sentences on one line.
+- Add 1-2 emojis naturally within the insight lines
+- The CTA block (last 3 lines before hashtags) must match the structure above EXACTLY
+- Vary your sentence rhythm: mix short punchy lines with slightly longer ones
+- Sound like a REAL person, not a content template
 
 Output ONLY this JSON:
 { "hook": "...", "insight": "...", "advice": "...", "threadPost": "..." }`;
@@ -167,6 +190,7 @@ Output ONLY this JSON:
           const parsed = JSON.parse(text);
           const result = Array.isArray(parsed) ? parsed[0] : parsed;
           setFortune(result);
+          setLastFormat(chosenFormat.name);
           setCurrentPage(1);
         } catch { setError(`JSON 파싱 실패: ${text.slice(0, 100)}`); }
       } else {
@@ -288,7 +312,7 @@ Output ONLY this JSON:
           {fortune.threadPost && (
             <div className="pt-3 border-t border-stone-100 space-y-2">
               <div className="flex items-center justify-between">
-                <p className="text-[10px] font-bold text-stone-400 uppercase tracking-widest">Threads / Caption</p>
+                <p className="text-[10px] font-bold text-stone-400 uppercase tracking-widest">Threads / Caption {lastFormat && <span className="text-amber-600 ml-1">· {lastFormat}</span>}</p>
                 <button onClick={copyThreadText} className={`px-3 py-1.5 rounded-lg text-[10px] font-black border transition-all ${copied ? 'bg-green-600 text-white border-green-600' : 'bg-stone-800 text-white border-stone-800 hover:bg-black'}`}>{copied ? 'COPIED!' : 'COPY TEXT'}</button>
               </div>
               <pre className="w-full p-3 bg-stone-50 border border-stone-200 rounded-xl text-[11px] text-stone-700 leading-relaxed whitespace-pre-wrap font-sans">{fortune.threadPost}</pre>
