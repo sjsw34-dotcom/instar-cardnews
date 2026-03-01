@@ -17,6 +17,8 @@ const App = () => {
   const [keySaved, setKeySaved] = useState(false);
   const [copied, setCopied] = useState(false);
   const [theme, setTheme] = useState('darkGold');
+  const [allResults, setAllResults] = useState<{format: string; threadPost: string}[]>([]);
+  const [testingAll, setTestingAll] = useState(false);
 
   const themes: Record<string, { label: string; bg: string; accent: string; accentRgba: string; text: string; border: string; starFill: string }> = {
     darkGold: { label: '🌙 Dark Gold', bg: '#0e0a06', accent: '#d4a843', accentRgba: 'rgba(212,168,67,', text: '#e8dcc8', border: '#7a6028', starFill: '#d4a843' },
@@ -106,14 +108,10 @@ const App = () => {
     setApiKeyInput('');
   };
 
-  const generateSaju = async () => {
-    if (!apiKey) { setError('API 키를 먼저 입력하고 SAVE 해주세요.'); return; }
-    setLoading(true);
-    setError('');
+  const getPostFormats = () => {
     const years = getYearsCompact(zodiac);
     const emoji = zodiacEmoji[zodiac];
-
-    const postFormats = [
+    return [
       {
         name: 'therapy',
         structure: `"${emoji} ${zodiac} (${years})\\n\\n[Bold observation that makes ${zodiac} feel SEEN]\\n[What this means for their ${fortuneType.toLowerCase()} — a real scenario]\\n[Uncomfortable but healing truth] 🔥\\n[Direct therapist advice]\\n\\nYour birth year is just one pillar.\\nI read all four — year, month, day, hour.\\n🔮 Book your reading — link in my bio\\n\\n#saju #koreandestiny #unmyungtherapy #${zodiac.toLowerCase()} #destinyreading #zodiac"`,
@@ -135,10 +133,10 @@ const App = () => {
         structure: `"${emoji} ${zodiac} (${years})\\n\\n[Start with 'I once read a ${zodiac} who...' — tell a brief 2-line anonymized story from a reading that ${zodiac} people will relate to]\\n\\n[Connect the story to this ${fortuneType.toLowerCase()}'s energy — what ${zodiac} should know right now]\\n[End with a punchy one-liner]\\n\\nBirth year = 1 of 4 pillars.\\nThe real answers are in your full chart.\\n🔮 Book yours — link in my bio\\n\\n#saju #koreandestiny #unmyungtherapy #${zodiac.toLowerCase()} #sajustory #zodiac"`,
       },
     ];
+  };
 
-    const chosenFormat = postFormats[Math.floor(Math.random() * postFormats.length)];
-
-    const systemPrompt = `You are Ksaju Kim — a real Korean destiny therapist, not a horoscope bot. You run "Unmyung Therapy" and analyze fate using the Korean Saju (四柱) system: the Four Pillars of birth year, month, day, and hour.
+  const buildSystemPrompt = (format: { name: string; structure: string }) => {
+    return `You are Ksaju Kim — a real Korean destiny therapist, not a horoscope bot. You run "Unmyung Therapy" and analyze fate using the Korean Saju (四柱) system: the Four Pillars of birth year, month, day, and hour.
 
 Your voice: Direct, slightly poetic, occasionally blunt. Like a wise older friend who reads destiny. You speak from experience, not templates. You reference real life — work stress, relationship patterns, self-doubt, ambition — not vague "energies" or "vibrations".
 
@@ -155,9 +153,9 @@ Rules:
 - "hook": ONE provocative sentence (max 15 words). Must trigger "how did they know?" Examples: "That project you keep postponing? Your destiny says this week or never." / "You smiled through last week. Your pillar says you were drowning."
 - "insight": TWO sentences max (total max 35 words). Connect a SPECIFIC ${zodiac} trait to a REAL situation. Name the tension, then the destiny insight.
 - "advice": ONE sentence, max 10 words. Raw, therapeutic. Not motivational-poster. Examples: "Stop performing okay. You're not." / "The answer was always no."
-- "threadPost": This post uses the "${chosenFormat.name}" format. Follow this structure EXACTLY with \\n for line breaks:
+- "threadPost": This post uses the "${format.name}" format. Follow this structure EXACTLY with \\n for line breaks:
 
-${chosenFormat.structure}
+${format.structure}
 
 threadPost rules:
 - 400-600 characters total
@@ -169,36 +167,68 @@ threadPost rules:
 
 Output ONLY this JSON:
 { "hook": "...", "insight": "...", "advice": "...", "threadPost": "..." }`;
+  };
 
+  const callGemini = async (systemPrompt: string, userPrompt: string) => {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: userPrompt }] }],
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        generationConfig: { responseMimeType: "application/json" }
+      })
+    });
+    const data = await response.json();
+    if (data.error) throw new Error(`API ${data.error.code}: ${data.error.message}`);
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!text) throw new Error('No response');
+    const parsed = JSON.parse(text);
+    return Array.isArray(parsed) ? parsed[0] : parsed;
+  };
+
+  const generateSaju = async () => {
+    if (!apiKey) { setError('API 키를 먼저 입력하고 SAVE 해주세요.'); return; }
+    setLoading(true);
+    setError('');
+    setAllResults([]);
+    const years = getYearsCompact(zodiac);
+    const formats = getPostFormats();
+    const chosenFormat = formats[Math.floor(Math.random() * formats.length)];
+    const systemPrompt = buildSystemPrompt(chosenFormat);
     const userPrompt = `${fortuneType} destiny post for ${zodiac} (${years}). JSON only.`;
 
     try {
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: userPrompt }] }],
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          generationConfig: { responseMimeType: "application/json" }
-        })
-      });
-      const data = await response.json();
-      if (data.error) { setError(`API 오류 ${data.error.code}: ${data.error.message}`); return; }
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (text) {
-        try {
-          const parsed = JSON.parse(text);
-          const result = Array.isArray(parsed) ? parsed[0] : parsed;
-          setFortune(result);
-          setLastFormat(chosenFormat.name);
-          setCurrentPage(1);
-        } catch { setError(`JSON 파싱 실패: ${text.slice(0, 100)}`); }
-      } else {
-        setError('응답을 받지 못했어요. 다시 시도해주세요.');
-      }
+      const result = await callGemini(systemPrompt, userPrompt);
+      setFortune(result);
+      setLastFormat(chosenFormat.name);
+      setCurrentPage(1);
     } catch (err) {
-      setError(`네트워크 오류: ${err instanceof Error ? err.message : '알 수 없는 오류'}`);
+      setError(err instanceof Error ? err.message : '알 수 없는 오류');
     } finally { setLoading(false); }
+  };
+
+  const generateAllFormats = async () => {
+    if (!apiKey) { setError('API 키를 먼저 입력하고 SAVE 해주세요.'); return; }
+    setTestingAll(true);
+    setError('');
+    setAllResults([]);
+    const years = getYearsCompact(zodiac);
+    const formats = getPostFormats();
+    const userPrompt = `${fortuneType} destiny post for ${zodiac} (${years}). JSON only.`;
+    const results: {format: string; threadPost: string}[] = [];
+
+    for (const fmt of formats) {
+      try {
+        const result = await callGemini(buildSystemPrompt(fmt), userPrompt);
+        results.push({ format: fmt.name, threadPost: result.threadPost });
+        setAllResults([...results]);
+      } catch (err) {
+        results.push({ format: fmt.name, threadPost: `[ERROR] ${err instanceof Error ? err.message : 'Failed'}` });
+        setAllResults([...results]);
+      }
+    }
+    setTestingAll(false);
   };
 
   const captureCard = async () => {
@@ -291,7 +321,8 @@ Output ONLY this JSON:
                 <button key={z.name} onClick={() => setZodiac(z.name)} className={`py-2 rounded-xl text-[10px] font-bold border ${zodiac === z.name ? 'bg-amber-900 text-white border-amber-900' : 'bg-stone-50 text-stone-600 border-stone-200 hover:border-amber-400'}`}>{zodiacEmoji[z.name]} {z.name}</button>
               ))}
             </div>
-            <button onClick={generateSaju} disabled={loading} className={`w-full py-4 rounded-2xl text-white font-black text-lg transition-all ${loading ? 'bg-stone-300' : 'bg-amber-800 hover:bg-amber-900 active:scale-95 shadow-lg'}`}>{loading ? 'READING DESTINY...' : `GENERATE ${fortuneType.toUpperCase()}`}</button>
+            <button onClick={generateSaju} disabled={loading || testingAll} className={`w-full py-4 rounded-2xl text-white font-black text-lg transition-all ${loading ? 'bg-stone-300' : 'bg-amber-800 hover:bg-amber-900 active:scale-95 shadow-lg'}`}>{loading ? 'READING DESTINY...' : `GENERATE ${fortuneType.toUpperCase()}`}</button>
+            <button onClick={generateAllFormats} disabled={loading || testingAll} className={`w-full py-2.5 rounded-2xl font-black text-xs tracking-widest border transition-all ${testingAll ? 'bg-purple-100 text-purple-400 border-purple-200' : 'bg-white text-purple-700 border-purple-300 hover:bg-purple-50 active:scale-95'}`}>{testingAll ? `TESTING... (${allResults.length}/5)` : 'TEST ALL 5 FORMATS'}</button>
             {error && <div className="px-3 py-2.5 bg-red-50 border border-red-200 rounded-xl"><p className="text-red-600 text-[11px] font-bold">{error}</p></div>}
           </div>
 
@@ -316,6 +347,25 @@ Output ONLY this JSON:
                 <button onClick={copyThreadText} className={`px-3 py-1.5 rounded-lg text-[10px] font-black border transition-all ${copied ? 'bg-green-600 text-white border-green-600' : 'bg-stone-800 text-white border-stone-800 hover:bg-black'}`}>{copied ? 'COPIED!' : 'COPY TEXT'}</button>
               </div>
               <pre className="w-full p-3 bg-stone-50 border border-stone-200 rounded-xl text-[11px] text-stone-700 leading-relaxed whitespace-pre-wrap font-sans">{fortune.threadPost}</pre>
+            </div>
+          )}
+
+          {/* All 5 formats test results */}
+          {allResults.length > 0 && (
+            <div className="pt-3 border-t-2 border-purple-200 space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-[10px] font-bold text-purple-600 uppercase tracking-widest">All 5 Format Results {testingAll && <span className="animate-pulse ml-1">generating...</span>}</p>
+                <button onClick={() => setAllResults([])} className="px-2 py-1 rounded-lg text-[9px] font-bold text-stone-400 border border-stone-200 hover:bg-stone-100">CLEAR</button>
+              </div>
+              {allResults.map((r, i) => (
+                <div key={i} className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-black text-purple-700 uppercase tracking-wider">{i + 1}. {r.format}</span>
+                    <button onClick={() => { navigator.clipboard.writeText(r.threadPost); }} className="px-2 py-1 rounded-lg text-[9px] font-bold text-stone-500 border border-stone-200 hover:bg-stone-100 hover:text-stone-800">COPY</button>
+                  </div>
+                  <pre className="w-full p-3 bg-purple-50 border border-purple-100 rounded-xl text-[11px] text-stone-700 leading-relaxed whitespace-pre-wrap font-sans">{r.threadPost}</pre>
+                </div>
+              ))}
             </div>
           )}
         </div>
