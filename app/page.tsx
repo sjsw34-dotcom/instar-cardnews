@@ -1,65 +1,371 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import React, { useState, useEffect, useRef } from 'react';
+import { toPng } from 'html-to-image';
+
+const App = () => {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [zodiac, setZodiac] = useState('Dragon');
+  const [fortuneType, setFortuneType] = useState('Weekly');
+  const [currentPage, setCurrentPage] = useState(1);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [apiKey, setApiKey] = useState('');
+  const [apiKeyInput, setApiKeyInput] = useState('');
+  const [keyVisible, setKeyVisible] = useState(false);
+  const [keySaved, setKeySaved] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const [fortune, setFortune] = useState({
+    hook: "Your restless energy isn't chaos — it's your destiny asking you to evolve.",
+    insight: "Career decisions you've been postponing are ready to surface. Relationships deepen when you stop performing strength and start sharing truth.",
+    advice: "Your vulnerability is your real power.",
+    threadPost: ""
+  });
+
+  const zodiacData = [
+    { name: 'Rat', base: 1996 }, { name: 'Ox', base: 1997 },
+    { name: 'Tiger', base: 1998 }, { name: 'Rabbit', base: 1999 },
+    { name: 'Dragon', base: 2000 }, { name: 'Snake', base: 2001 },
+    { name: 'Horse', base: 2002 }, { name: 'Goat', base: 2003 },
+    { name: 'Monkey', base: 2004 }, { name: 'Rooster', base: 2005 },
+    { name: 'Dog', base: 2006 }, { name: 'Pig', base: 2007 }
+  ];
+
+  const zodiacEmoji: Record<string, string> = {
+    'Rat': '🐀', 'Ox': '🐂', 'Tiger': '🐅', 'Rabbit': '🐇',
+    'Dragon': '🐉', 'Snake': '🐍', 'Horse': '🐎', 'Goat': '🐐',
+    'Monkey': '🐒', 'Rooster': '🐓', 'Dog': '🐕', 'Pig': '🐖'
+  };
+
+  const grainTexture = `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.12'/%3E%3C/svg%3E")`;
+  const starTexture = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='130' height='130'%3E%3Ccircle cx='12' cy='18' r='0.9' fill='%23d4a843' opacity='0.28'/%3E%3Ccircle cx='58' cy='7' r='0.5' fill='%23d4a843' opacity='0.2'/%3E%3Ccircle cx='95' cy='28' r='0.7' fill='%23d4a843' opacity='0.18'/%3E%3Ccircle cx='28' cy='62' r='0.6' fill='%23d4a843' opacity='0.22'/%3E%3Ccircle cx='72' cy='50' r='0.4' fill='%23d4a843' opacity='0.28'/%3E%3Ccircle cx='115' cy='75' r='0.8' fill='%23d4a843' opacity='0.16'/%3E%3Ccircle cx='6' cy='95' r='0.5' fill='%23d4a843' opacity='0.22'/%3E%3Ccircle cx='48' cy='108' r='0.7' fill='%23d4a843' opacity='0.18'/%3E%3Ccircle cx='88' cy='100' r='0.5' fill='%23d4a843' opacity='0.26'/%3E%3Ccircle cx='120' cy='118' r='0.6' fill='%23d4a843' opacity='0.2'/%3E%3C/svg%3E")`;
+
+  const getCurrentDate = () => {
+    const options: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'long', day: '2-digit' };
+    return new Date().toLocaleDateString('en-US', options).toUpperCase();
+  };
+
+  const getYearsForZodiac = (zodiacName: string) => {
+    const item = zodiacData.find(z => z.name === zodiacName);
+    if (!item) return '';
+    const adultCutoff = new Date().getFullYear() - 18;
+    let latest = item.base;
+    while (latest + 12 <= adultCutoff) latest += 12;
+    const years = [];
+    for (let i = 0; i < 5; i++) {
+      years.push(`'${(latest - i * 12).toString().slice(-2)}`);
+    }
+    return years.reverse().join(' · ');
+  };
+
+  const getYearsCompact = (zodiacName: string) => {
+    const item = zodiacData.find(z => z.name === zodiacName);
+    if (!item) return '';
+    const adultCutoff = new Date().getFullYear() - 18;
+    let latest = item.base;
+    while (latest + 12 <= adultCutoff) latest += 12;
+    const years = [];
+    for (let i = 0; i < 5; i++) {
+      years.push(`'${(latest - i * 12).toString().slice(-2)}`);
+    }
+    return years.reverse().join(', ');
+  };
+
+  useEffect(() => {
+    const saved = localStorage.getItem('gemini_api_key');
+    if (saved) { setApiKey(saved); setApiKeyInput(saved); }
+  }, []);
+
+  const saveApiKey = () => {
+    const trimmed = apiKeyInput.trim();
+    if (!trimmed) return;
+    localStorage.setItem('gemini_api_key', trimmed);
+    setApiKey(trimmed);
+    setKeySaved(true);
+    setTimeout(() => setKeySaved(false), 2000);
+  };
+
+  const clearApiKey = () => {
+    localStorage.removeItem('gemini_api_key');
+    setApiKey('');
+    setApiKeyInput('');
+  };
+
+  const generateSaju = async () => {
+    if (!apiKey) { setError('API 키를 먼저 입력하고 SAVE 해주세요.'); return; }
+    setLoading(true);
+    setError('');
+    const years = getYearsCompact(zodiac);
+    const emoji = zodiacEmoji[zodiac];
+
+    const systemPrompt = `You are Ksaju Kim, a Korean destiny therapist running "Unmyung Therapy". You create Instagram/Threads content using the Korean 12-animal zodiac. Tone: wise, warm, modern — a therapist who truly sees you. NOT generic fortune-telling.
+
+Generate content for a ${fortuneType.toLowerCase()} post about the ${zodiac} sign.
+
+Rules:
+- ALL English, NO Korean characters
+- "hook": ONE punchy sentence (max 15 words). It must feel personal and make the reader stop scrolling. Example: "Your restless energy isn't chaos — it's evolution calling."
+- "insight": TWO sentences max (total max 35 words). Career, love, or growth insight. Specific, not vague.
+- "advice": ONE sentence, max 10 words. Therapeutic, powerful. Like a therapist's closing words.
+- "threadPost": A complete Threads/Instagram caption (150-250 chars). Start with "${emoji} ${zodiac} (${years})" then a line break, then 2-3 short lines of wisdom, end with "Full destiny reading → link in bio" and hashtags: #saju #koreandestiny #unmyungtherapy #${zodiac.toLowerCase()}
+
+Output ONLY this JSON:
+{ "hook": "...", "insight": "...", "advice": "...", "threadPost": "..." }`;
+
+    const userPrompt = `${fortuneType} destiny post for ${zodiac} (${years}). JSON only.`;
+
+    try {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: userPrompt }] }],
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          generationConfig: { responseMimeType: "application/json" }
+        })
+      });
+      const data = await response.json();
+      if (data.error) { setError(`API 오류 ${data.error.code}: ${data.error.message}`); return; }
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (text) {
+        try {
+          const parsed = JSON.parse(text);
+          const result = Array.isArray(parsed) ? parsed[0] : parsed;
+          setFortune(result);
+          setCurrentPage(1);
+        } catch { setError(`JSON 파싱 실패: ${text.slice(0, 100)}`); }
+      } else {
+        setError('응답을 받지 못했어요. 다시 시도해주세요.');
+      }
+    } catch (err) {
+      setError(`네트워크 오류: ${err instanceof Error ? err.message : '알 수 없는 오류'}`);
+    } finally { setLoading(false); }
+  };
+
+  const captureCard = async () => {
+    if (!cardRef.current) return '';
+    await document.fonts.ready;
+    return await toPng(cardRef.current, { pixelRatio: 3, backgroundColor: '#0e0a06', width: 500, height: 500 });
+  };
+
+  const downloadImage = async () => {
+    const dataUrl = await captureCard();
+    if (!dataUrl) return;
+    const link = document.createElement('a');
+    link.download = `Unmyung-${zodiac}-${fortuneType}-P${currentPage}.png`;
+    link.href = dataUrl;
+    link.click();
+  };
+
+  const downloadAll = async () => {
+    for (const page of [1, 2, 3]) {
+      setCurrentPage(page);
+      await new Promise(res => setTimeout(res, 300));
+      const dataUrl = await captureCard();
+      if (!dataUrl) continue;
+      const link = document.createElement('a');
+      link.download = `Unmyung-${zodiac}-${fortuneType}-P${page}.png`;
+      link.href = dataUrl;
+      link.click();
+      await new Promise(res => setTimeout(res, 200));
+    }
+  };
+
+  const copyThreadText = () => {
+    navigator.clipboard.writeText(fortune.threadPost);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  /* ─── CARD SHARED STYLES ─── */
+  const G = '#d4a843';
+  const Gm = 'rgba(212,168,67,';
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="min-h-screen bg-stone-200 p-4 md:p-8 flex flex-col items-center">
+      <div className="max-w-6xl w-full grid grid-cols-1 lg:grid-cols-2 gap-8">
+
+        {/* ───── CONTROLS ───── */}
+        <div className="bg-white p-6 rounded-3xl shadow-lg space-y-5 h-fit border border-stone-300">
+          <div className="border-b border-stone-100 pb-4">
+            <h1 className="text-xl font-black text-stone-900 tracking-tight italic">UNMYUNG THERAPY</h1>
+            <p className="text-stone-500 text-[10px] mt-1 uppercase tracking-[0.3em]">Destiny Card Generator · by Ksaju Kim</p>
+          </div>
+
+          {/* API Key */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="text-[10px] font-bold text-stone-400 uppercase tracking-widest">Gemini API Key</p>
+              {apiKey && <span className="text-[9px] text-green-600 font-bold uppercase tracking-wider">● Saved</span>}
+            </div>
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <input type={keyVisible ? 'text' : 'password'} value={apiKeyInput} onChange={e => setApiKeyInput(e.target.value)} onKeyDown={e => e.key === 'Enter' && saveApiKey()} placeholder="AIza..." className="w-full px-3 py-2 pr-8 rounded-xl text-xs border border-stone-200 bg-stone-50 text-stone-700 outline-none focus:border-amber-400 font-mono" />
+                <button onClick={() => setKeyVisible(v => !v)} className="absolute right-2 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 text-[11px]">{keyVisible ? '🙈' : '👁'}</button>
+              </div>
+              <button onClick={saveApiKey} className={`px-3 py-2 rounded-xl text-[10px] font-black tracking-wider border ${keySaved ? 'bg-green-600 text-white border-green-600' : 'bg-amber-900 text-white border-amber-900 hover:bg-amber-800'}`}>{keySaved ? 'SAVED!' : 'SAVE'}</button>
+              {apiKey && <button onClick={clearApiKey} className="px-3 py-2 rounded-xl text-[10px] font-black text-stone-400 border border-stone-200 hover:bg-stone-100">✕</button>}
+            </div>
+          </div>
+
+          {/* Cycle + Zodiac + Generate */}
+          <div className="space-y-3">
+            <div className="flex gap-2">
+              {['Daily', 'Weekly', 'Monthly'].map(type => (
+                <button key={type} onClick={() => setFortuneType(type)} className={`flex-1 py-2 rounded-xl text-xs font-bold border ${fortuneType === type ? 'bg-amber-900 text-white border-amber-900 shadow-md' : 'bg-stone-50 text-stone-500 border-stone-200'}`}>{type}</button>
+              ))}
+            </div>
+            <div className="grid grid-cols-4 gap-1.5">
+              {zodiacData.map(z => (
+                <button key={z.name} onClick={() => setZodiac(z.name)} className={`py-2 rounded-xl text-[10px] font-bold border ${zodiac === z.name ? 'bg-amber-900 text-white border-amber-900' : 'bg-stone-50 text-stone-600 border-stone-200 hover:border-amber-400'}`}>{zodiacEmoji[z.name]} {z.name}</button>
+              ))}
+            </div>
+            <button onClick={generateSaju} disabled={loading} className={`w-full py-4 rounded-2xl text-white font-black text-lg transition-all ${loading ? 'bg-stone-300' : 'bg-amber-800 hover:bg-amber-900 active:scale-95 shadow-lg'}`}>{loading ? 'READING DESTINY...' : `GENERATE ${fortuneType.toUpperCase()}`}</button>
+            {error && <div className="px-3 py-2.5 bg-red-50 border border-red-200 rounded-xl"><p className="text-red-600 text-[11px] font-bold">{error}</p></div>}
+          </div>
+
+          {/* Page select + Download */}
+          <div className="pt-3 border-t border-stone-100 flex flex-col gap-2">
+            <div className="flex gap-2">
+              {[1, 2, 3].map(num => (
+                <button key={num} onClick={() => setCurrentPage(num)} className={`flex-1 py-2 rounded-xl font-bold text-xs border ${currentPage === num ? 'bg-amber-100 text-amber-900 border-amber-300 shadow-inner' : 'bg-stone-50 text-stone-400 border-stone-200'}`}>
+                  {num === 1 ? 'HOOK' : num === 2 ? 'INSIGHT' : 'CTA'}
+                </button>
+              ))}
+            </div>
+            <button onClick={downloadImage} className="w-full py-2.5 bg-stone-600 text-white rounded-2xl font-black text-xs tracking-widest hover:bg-stone-800 shadow-md">DOWNLOAD PAGE {currentPage}</button>
+            <button onClick={downloadAll} className="w-full py-3.5 bg-stone-900 text-white rounded-2xl font-black text-sm tracking-widest hover:bg-black shadow-xl">DOWNLOAD ALL 3 PAGES</button>
+          </div>
+
+          {/* Threads text */}
+          {fortune.threadPost && (
+            <div className="pt-3 border-t border-stone-100 space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-[10px] font-bold text-stone-400 uppercase tracking-widest">Threads / Caption</p>
+                <button onClick={copyThreadText} className={`px-3 py-1.5 rounded-lg text-[10px] font-black border transition-all ${copied ? 'bg-green-600 text-white border-green-600' : 'bg-stone-800 text-white border-stone-800 hover:bg-black'}`}>{copied ? 'COPIED!' : 'COPY TEXT'}</button>
+              </div>
+              <pre className="w-full p-3 bg-stone-50 border border-stone-200 rounded-xl text-[11px] text-stone-700 leading-relaxed whitespace-pre-wrap font-sans">{fortune.threadPost}</pre>
+            </div>
+          )}
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+
+        {/* ───── CARD CANVAS ───── */}
+        <div className="flex flex-col items-center">
+          <div
+            ref={cardRef}
+            id="saju-card-preview"
+            className="relative overflow-hidden box-border flex flex-col"
+            style={{
+              width: '500px', height: '500px',
+              padding: '24px 28px',
+              border: '10px solid #7a6028',
+              backgroundColor: '#0e0a06',
+              backgroundImage: grainTexture,
+              fontFamily: "var(--font-nanum), serif",
+            }}
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            {/* 텍스처 */}
+            <div className="absolute inset-0 pointer-events-none z-0" style={{ backgroundImage: starTexture, opacity: 0.5 }}></div>
+            <div className="absolute pointer-events-none z-0" style={{ inset: '8px', border: '0.5px solid ' + Gm + '0.16)' }}></div>
+
+            {/* HEADER — 34px */}
+            <div className="w-full z-10 text-center flex-shrink-0" style={{ height: '34px', marginBottom: '4px' }}>
+              <p style={{ fontSize: '9px', letterSpacing: '0.3em', fontWeight: 'bold', color: Gm + '0.5)', textTransform: 'uppercase' }}>Unmyung Therapy · {fortuneType} Destiny</p>
+              <p style={{ fontSize: '7px', color: Gm + '0.3)', fontWeight: 'bold', letterSpacing: '0.08em', marginTop: '4px' }}>{getCurrentDate()}</p>
+            </div>
+
+            {/* CONTENT — flex-1 */}
+            <div className="w-full z-10 flex flex-col items-center justify-center" style={{ flex: 1, overflow: 'hidden' }}>
+
+              {currentPage === 1 ? (
+                /* ─── SLIDE 1: HOOK ─── */
+                <div className="w-full flex flex-col items-center" style={{ overflow: 'hidden' }}>
+                  {/* 이모지 */}
+                  <p style={{ fontSize: '44px', lineHeight: '1', marginBottom: '4px' }}>{zodiacEmoji[zodiac]}</p>
+                  {/* 띠 이름 */}
+                  <h3 className="text-center select-none" style={{ fontFamily: "var(--font-dokdo), cursive", fontSize: '84px', lineHeight: '1', color: G, textShadow: '0 0 50px ' + Gm + '0.3), 0 0 100px ' + Gm + '0.12)', margin: '0', padding: '0' }}>{zodiac}</h3>
+                  {/* 년생 바 */}
+                  <div className="flex items-center justify-center" style={{ marginTop: '10px', padding: '6px 16px', background: Gm + '0.08)', border: '1px solid ' + Gm + '0.28)' }}>
+                    <p style={{ color: '#f0e4c8', fontSize: '12px', fontWeight: 'bold', letterSpacing: '0.2em', whiteSpace: 'nowrap' }}>{getYearsForZodiac(zodiac)}</p>
+                  </div>
+                  {/* 구분선 */}
+                  <div style={{ width: '40px', height: '0.5px', background: Gm + '0.3)', margin: '18px 0 16px' }}></div>
+                  {/* 훅 문장 — 큰 글씨 */}
+                  <div style={{ padding: '0 12px', textAlign: 'center', maxHeight: '140px', overflow: 'hidden' }}>
+                    <p className="italic" style={{ fontSize: '26px', lineHeight: '1.35', color: '#e8dcc8', fontWeight: '500', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 4, WebkitBoxOrient: 'vertical' }}>
+                      &quot;{fortune.hook}&quot;
+                    </p>
+                  </div>
+                </div>
+
+              ) : currentPage === 2 ? (
+                /* ─── SLIDE 2: INSIGHT ─── */
+                <div className="w-full flex flex-col items-center justify-center" style={{ padding: '0 8px', overflow: 'hidden' }}>
+                  {/* 라벨 */}
+                  <div className="flex items-center gap-3" style={{ marginBottom: '28px' }}>
+                    <div style={{ width: '24px', height: '0.5px', background: Gm + '0.4)' }}></div>
+                    <span style={{ fontSize: '10px', letterSpacing: '0.35em', fontWeight: 'bold', color: Gm + '0.6)', textTransform: 'uppercase' }}>{zodiac} Insight</span>
+                    <div style={{ width: '24px', height: '0.5px', background: Gm + '0.4)' }}></div>
+                  </div>
+                  {/* 인사이트 본문 — 큰 글씨 */}
+                  <div style={{ textAlign: 'center', maxHeight: '280px', overflow: 'hidden', padding: '0 4px' }}>
+                    <p style={{ fontSize: '28px', lineHeight: '1.4', color: '#e8dcc8', fontWeight: '500', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 7, WebkitBoxOrient: 'vertical' }}>
+                      {fortune.insight}
+                    </p>
+                  </div>
+                </div>
+
+              ) : (
+                /* ─── SLIDE 3: ADVICE + CTA ─── */
+                <div className="w-full flex flex-col items-center justify-center" style={{ padding: '0 8px', overflow: 'hidden' }}>
+                  {/* Advice — 가장 큰 글씨 */}
+                  <div style={{ textAlign: 'center', marginBottom: '24px', maxHeight: '150px', overflow: 'hidden' }}>
+                    <p className="italic font-bold" style={{ fontSize: '32px', lineHeight: '1.35', color: G, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical' }}>
+                      &quot;{fortune.advice}&quot;
+                    </p>
+                  </div>
+                  {/* 구분선 */}
+                  <div style={{ width: '50px', height: '0.5px', background: Gm + '0.35)', marginBottom: '22px' }}></div>
+                  {/* CTA */}
+                  <p style={{ fontSize: '13px', color: Gm + '0.5)', lineHeight: '1.5', fontWeight: 'bold', textAlign: 'center', marginBottom: '6px' }}>
+                    This is just your birth-year preview.
+                  </p>
+                  <p style={{ fontSize: '15px', color: '#e8dcc8', lineHeight: '1.5', fontWeight: 'bold', textAlign: 'center', marginBottom: '10px' }}>
+                    Full destiny reading based on<br />your exact birth date & time
+                  </p>
+                  <p style={{ fontSize: '17px', color: G, letterSpacing: '0.12em', fontWeight: '900', textAlign: 'center' }}>
+                    → Link in bio
+                  </p>
+                </div>
+              )}
+
+            </div>
+
+            {/* FOOTER — 30px */}
+            <div className="w-full flex justify-between items-end z-10 flex-shrink-0" style={{ height: '30px', borderTop: '0.5px solid ' + Gm + '0.15)', paddingTop: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '8px', color: Gm + '0.45)', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Unmyung Therapy · by Ksaju Kim</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                {[1, 2, 3].map(dot => (
+                  <div key={dot} style={{ width: '5px', height: '5px', borderRadius: '50%', background: currentPage === dot ? G : Gm + '0.2)' }}></div>
+                ))}
+                <span style={{ fontSize: '8px', color: Gm + '0.35)', fontWeight: 'bold', marginLeft: '3px' }}>{currentPage}/3</span>
+              </div>
+            </div>
+
+            {/* 코너 장식 */}
+            {[['top','left'],['top','right'],['bottom','left'],['bottom','right']].map(([v,h]) => (
+              <div key={v+h} className="absolute" style={{ [v]: '16px', [h]: '16px', width: '18px', height: '18px', [`border-${v}`]: '1px solid ' + Gm + '0.45)', [`border-${h}`]: '1px solid ' + Gm + '0.45)' } as React.CSSProperties}></div>
+            ))}
+          </div>
+
+          <p className="text-stone-400 text-[10px] tracking-widest uppercase font-black mt-4">1080 × 1080 px · 3x export</p>
         </div>
-      </main>
+      </div>
     </div>
   );
-}
+};
+
+export default App;
