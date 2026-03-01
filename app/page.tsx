@@ -121,7 +121,16 @@ Rules:
 - "hook": ONE punchy sentence (max 15 words). It must feel personal and make the reader stop scrolling. Example: "Your restless energy isn't chaos — it's evolution calling."
 - "insight": TWO sentences max (total max 35 words). Career, love, or growth insight. Specific, not vague.
 - "advice": ONE sentence, max 10 words. Therapeutic, powerful. Like a therapist's closing words.
-- "threadPost": A complete Threads/Instagram caption (150-250 chars). Start with "${emoji} ${zodiac} (${years})" then a line break, then 2-3 short lines of wisdom, end with "Full destiny reading → link in bio" and hashtags: #saju #koreandestiny #unmyungtherapy #${zodiac.toLowerCase()}
+- "threadPost": A full Threads/Instagram caption (400-600 chars). Structure it EXACTLY like this:
+  Line 1: "${emoji} ${zodiac} (${years})"
+  Line 2: (blank line)
+  Line 3-6: 4-5 lines of destiny insight. Each line is a short punchy sentence (mix of wisdom, observation, and encouragement). Use line breaks between each. Make it feel like a therapist speaking directly to the reader. Add 1-2 emojis naturally within the text.
+  Line 7: (blank line)
+  Line 8: "Your birth year only scratches the surface."
+  Line 9: "I read your full destiny from your exact birth date & time."
+  Line 10: "🔮 Book your reading — link in my bio"
+  Line 11: (blank line)
+  Line 12: hashtags on one line: #saju #koreandestiny #unmyungtherapy #${zodiac.toLowerCase()} #destinyreading #zodiac
 
 Output ONLY this JSON:
 { "hook": "...", "insight": "...", "advice": "...", "threadPost": "..." }`;
@@ -354,13 +363,13 @@ Output ONLY this JSON:
                   <div style={{ width: '50px', height: '0.5px', background: Gm + '0.35)', marginBottom: '22px' }}></div>
                   {/* CTA */}
                   <p style={{ fontSize: '13px', color: Gm + '0.5)', lineHeight: '1.5', fontWeight: 'bold', textAlign: 'center', marginBottom: '6px' }}>
-                    This is just your birth-year preview.
+                    Your birth year only scratches the surface.
                   </p>
                   <p style={{ fontSize: '15px', color: T.text, lineHeight: '1.5', fontWeight: 'bold', textAlign: 'center', marginBottom: '10px' }}>
-                    Full destiny reading based on<br />your exact birth date & time
+                    I read your full destiny from<br />your exact birth date &amp; time
                   </p>
                   <p style={{ fontSize: '17px', color: G, letterSpacing: '0.12em', fontWeight: '900', textAlign: 'center' }}>
-                    → Link in bio
+                    🔮 Link in my bio
                   </p>
                 </div>
               )}
